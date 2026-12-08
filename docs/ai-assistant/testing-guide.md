@@ -25,7 +25,7 @@ node scripts/assistant-smoke.js --provider anthropic --allow-paid   # paid: refu
 The checks:
 1. key installed;
 2. model listed;
-3. a Nepali answer streams, is in Nepali and keeps "Save Attendance" in English;
+3. a Nepali answer streams, is in Nepali and keeps "Save attendance" in English;
 4. usage is reported;
 5. English without streaming;
 6. a wrong key is reported as `auth`.

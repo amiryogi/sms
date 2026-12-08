@@ -37,20 +37,25 @@ const SegmentedControl = ({
   label,
   className,
 }) => {
-  const move = (delta) => {
+  const move = (group, delta) => {
     const i = options.findIndex((o) => o.value === value);
     // Nothing selected yet: → picks the first option, ← the last.
-    const next = i < 0 ? options[delta > 0 ? 0 : options.length - 1] : options[(i + delta + options.length) % options.length];
-    if (next) onChange(next.value);
+    const n = i < 0 ? (delta > 0 ? 0 : options.length - 1) : (i + delta + options.length) % options.length;
+    const next = options[n];
+    if (!next) return;
+    onChange(next.value);
+    // Focus follows the selection, as in a native radio group: the old option
+    // has just left the tab order, so leaving focus there strands the user.
+    group.querySelectorAll('[role="radio"]')[n]?.focus();
   };
 
   const onKeyDown = (e) => {
     if (e.key === "ArrowRight" || e.key === "ArrowDown") {
       e.preventDefault();
-      move(1);
+      move(e.currentTarget, 1);
     } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
       e.preventDefault();
-      move(-1);
+      move(e.currentTarget, -1);
     }
   };
 

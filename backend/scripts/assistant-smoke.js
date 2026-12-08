@@ -114,7 +114,7 @@ async function streamOnce(provider, prompt) {
     const share = devanagariShare(r.text);
     step("Nepali answer streams", r.text.length > 20, `first text ${r.first} ms, total ${r.total} ms, ${r.usage?.inputTokens}/${r.usage?.outputTokens} tokens`);
     step("answer is in Nepali", share >= 0.4, `Devanagari share ${share.toFixed(2)}`);
-    step("button label kept in English", /Save Attendance/.test(r.text));
+    step("button label kept in English", /Save attendance/.test(r.text));
     step("usage reported", (r.usage?.inputTokens || 0) > 0);
     console.log(`----\n${r.text}\n----`);
   } catch (e) {

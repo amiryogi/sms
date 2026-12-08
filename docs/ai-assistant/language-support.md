@@ -26,7 +26,7 @@ Romanized Nepali is recognized from a list of common words ("kasari", "garne", "
 ## How answers keep the app's labels
 
 The Nepali instruction in the prompt says: natural, simple Nepali; menu names, page titles,
-buttons and fields exactly as written in English, in bold (**Save Attendance**); a short Nepali
+buttons and fields exactly as written in English, in bold (**Save attendance**); a short Nepali
 explanation may follow in brackets; numbers and paths unchanged.
 
 ## Finding the right help in Nepali
