@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useForm, Controller } from "react-hook-form";
-import { Plus, Eye, Trash2, Pencil, Lock, Unlock, Send, ClipboardList, Check, FlaskConical } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Plus, Eye, Trash2, Pencil, Lock, Unlock, Send, ClipboardList, Check, FlaskConical, CalendarClock, Ticket } from "lucide-react";
 import DataTable from "../../components/common/DataTable";
 import Modal from "../../components/common/Modal";
 import { Input, DateInput, Select, Button, FormRow } from "../../components/common/FormElements";
-import { PageHeader, PageShell, Badge, IconButton, SegmentedControl, Alert, EmptyState, DialogActions, toast, confirmDialog } from "../../components/ui";
+import { PageHeader, PageShell, Badge, IconButton, SegmentedControl, Alert, EmptyState, DialogActions, buttonClasses, toast, confirmDialog } from "../../components/ui";
 import { cn } from "../../lib/cn";
 import { examService } from "../../api/examService";
 import { academicService } from "../../api/academicService";
@@ -345,7 +346,7 @@ const Exams = () => {
     },
     {
       header: <span className="sr-only">Actions</span>,
-      width: "260px",
+      width: "340px",
       action: true,
       render: (row) => (
         <div className="flex items-center justify-end gap-1">
@@ -359,6 +360,8 @@ const Exams = () => {
             <Button size="sm" variant="ghost" icon={Unlock} onClick={() => transition(row, "unlock")}>Unlock</Button>
           )}
           <IconButton icon={Eye} label="View subjects" onClick={() => openViewModal(row.id)} />
+          <IconButton icon={CalendarClock} label={`Routine for ${row.name}`} to={`/admin/exams/${row.id}/routine`} />
+          <IconButton icon={Ticket} label={`Admit cards for ${row.name}`} to={`/admin/exams/${row.id}/admit-cards`} />
           {row.status === "DRAFT" && (
             <>
               <IconButton icon={Pencil} label="Edit exam" onClick={() => openModal(row)} />
@@ -458,6 +461,15 @@ const Exams = () => {
                 {(STATUS[viewingExam.status] || STATUS.DRAFT).label}
               </Badge>
               <span className="text-sm text-slate-500">{(STATUS[viewingExam.status] || STATUS.DRAFT).hint}</span>
+              <span className="flex-1" />
+              <Link to={`/admin/exams/${viewingExam.id}/routine`} className={buttonClasses({ variant: "secondary", size: "sm" })}>
+                <CalendarClock size={14} aria-hidden="true" />
+                Routine
+              </Link>
+              <Link to={`/admin/exams/${viewingExam.id}/admit-cards`} className={buttonClasses({ variant: "secondary", size: "sm" })}>
+                <Ticket size={14} aria-hidden="true" />
+                Admit cards
+              </Link>
             </div>
 
             {viewingExam.status === "DRAFT" ? (

@@ -6,9 +6,9 @@ modules: [examinations]
 routes: [/admin/exams, /admin/exam-admin/*]
 guides: [admin.exam]
 status: published
-aliases: [exam, create exam, new exam, terminal exam, midterm, final, unit test, publish exam, lock exam, unlock exam, exam subjects, exam status, परीक्षा, परीक्षा बनाउने, त्रैमासिक, अर्धवार्षिक, वार्षिक, प्रकाशन, लक, pariksha]
+aliases: [exam, exam routine, admit card, create exam, new exam, terminal exam, midterm, final, unit test, publish exam, lock exam, unlock exam, exam subjects, exam status, परीक्षा, परीक्षा बनाउने, त्रैमासिक, अर्धवार्षिक, वार्षिक, प्रकाशन, लक, pariksha]
 verifiedAgainst: [frontend/src/pages/admin/Exams.jsx, backend/src/controllers/exam.controller.js, frontend/src/examAdmin]
-verifiedOn: 2026-11-15
+verifiedOn: 2026-12-08
 ---
 # Creating and running an exam
 
@@ -47,6 +47,11 @@ Each class sitting the exam needs its subjects and full marks on **Class subject
 7. Generate report cards on **Report cards**.
 8. If marks need fixing after locking, click **Unlock** (back to Published), fix them, lock again
    and regenerate the report cards.
+
+## Routine and admit cards
+Each exam row has a **Routine** button to give every paper its date and time (allowed in any
+status) and an **Admit cards** button to print them four to a page. See "Setting the exam routine
+and printing admit cards".
 
 ## What you should see
 The exam's status badge changes, and the exam appears on **Calendar → Exam schedule** on its dates.

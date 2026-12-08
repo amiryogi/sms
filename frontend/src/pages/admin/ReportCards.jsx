@@ -1,4 +1,5 @@
 ﻿import React, { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import {
   CheckCircle2,
   Eye,
@@ -8,12 +9,13 @@ import {
   Users,
   Medal,
   Search,
+  Sheet,
 } from "lucide-react";
 import { Select, Button } from "../../components/common/FormElements";
 import NepalReportCard from "../../components/common/NepalReportCard";
 import BulkReportCardPrint from "../../components/common/BulkReportCardPrint";
 import WorkingDaysEditor from "../../components/admin/WorkingDaysEditor";
-import { PageHeader, PageShell, Card, Badge, EmptyState, LoadingBlock, StatCard, StatGroup, toast, confirmDialog } from "../../components/ui";
+import { PageHeader, PageShell, Card, Badge, EmptyState, LoadingBlock, StatCard, StatGroup, buttonClasses, toast, confirmDialog } from "../../components/ui";
 import { reportCardService } from "../../api/reportCardService";
 import { examService } from "../../api/examService";
 import { academicService } from "../../api/academicService";
@@ -174,6 +176,11 @@ const ReportCards = () => {
     setBulkPrintData(null);
   };
 
+  // The same exam, class and section in the marks ledger.
+  const ledgerLink = `/exams/ledger?${new URLSearchParams(
+    Object.entries({ examId: selectedExam, classId: selectedClass, sectionId: selectedSection }).filter(([, v]) => v),
+  ).toString()}`;
+
   const examOptions = exams.map((e) => ({ value: e.id.toString(), label: `${e.name} (${e.status.toLowerCase()})` }));
   const classOptions = classes.map((c) => ({ value: c.id.toString(), label: c.name }));
   const sectionOptions = sections.map((s) => ({ value: s.id.toString(), label: s.name }));
@@ -223,6 +230,10 @@ const ReportCards = () => {
           </StatGroup>
           <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-end">
             <div className="flex flex-wrap gap-2">
+              <Link to={ledgerLink} className={buttonClasses({ variant: "secondary" })}>
+                <Sheet size={16} aria-hidden="true" />
+                Marks ledger
+              </Link>
               <Button variant="secondary" icon={RefreshCw} onClick={handleGenerate} loading={generating} disabled={students.length === 0} data-guide="reportCards.generate">
                 {allGenerated ? "Regenerate" : "Generate"} report cards
               </Button>

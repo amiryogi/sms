@@ -3,12 +3,12 @@ id: exam-officer-role
 title: What an exam officer can do
 roles: [EXAM_OFFICER]
 modules: [examinations, marks, students]
-routes: [/teacher/marks, /staff/students, /teacher/notices]
+routes: [/teacher/marks, /exams/ledger, /staff/students, /teacher/notices]
 guides: [marks.entry]
 status: published
-aliases: [exam officer, create exam, publish result, report card, print report card, bulk print, verify marks, student directory, परीक्षा अधिकृत, परीक्षा बनाउने, नतिजा प्रकाशन, रिपोर्ट कार्ड]
+aliases: [exam officer, marks ledger, ledger, create exam, publish result, report card, print report card, bulk print, verify marks, student directory, परीक्षा अधिकृत, परीक्षा बनाउने, नतिजा प्रकाशन, रिपोर्ट कार्ड]
 verifiedAgainst: [frontend/src/layouts/navigation.js, frontend/src/App.jsx, frontend/src/pages/teacher/MarksEntry.jsx, frontend/src/pages/admin/Teachers.jsx]
-verifiedOn: 2026-11-15
+verifiedOn: 2026-12-08
 ---
 # What an exam officer can do
 
@@ -19,7 +19,7 @@ Explain the exam officer's role in this system and which exam tasks belong to th
 Exam officers.
 
 ## Where to find it
-Left menu → **Exams**: **Marks entry**, **Students** (view only) and **Notices**, plus the
+Left menu → **Exams**: **Marks entry**, **Marks ledger**, **Students** (view only) and **Notices**, plus the
 Calendar pages (**Exam schedule** shows exam dates).
 
 ## What you can do
@@ -28,9 +28,11 @@ Calendar pages (**Exam schedule** shows exam dates).
    **Theory** / **Practical** marks or mark **Absent** → **Save marks**.
 2. **Check marks** by opening the same exam, class, section and subject on **Marks entry**; the
    saved marks load into the table.
-3. **Look up students** on **Students** (`/staff/students`): search by name, username or
+3. **See a whole section's results** on **Marks ledger**: every student's marks in every
+   subject with total, %, GPA, grade, result and rank, to print (A4 landscape) or download as CSV.
+4. **Look up students** on **Students** (`/staff/students`): search by name, username or
    admission number. It is read-only.
-4. **Read notices** and see the **Exam schedule**.
+5. **Read notices** and see the **Exam schedule**.
 
 ## What needs an administrator
 These are administrator tasks; an exam officer cannot do them in this system:

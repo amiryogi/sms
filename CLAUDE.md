@@ -76,7 +76,7 @@ Demo logins (after seed, password `password123`): sign in with a **username or t
 students by admission number (`stu20240001`), parents as `p.<child's admission number>`
 (`p.stu20240001`). School code `DEMO001`.
 
-**Tests:** `npm test` (Jest) runs 706 unit tests over the pure utilities in
+**Tests:** `npm test` (Jest) runs 717 unit tests over the pure utilities in
 `backend/src/utils/__tests__/` — grade calculation, grade scales, report-card
 layouts and attendance, BS date conversion, pagination, the response helpers and the fee
 maths (`finance.test.js`: money, allocation, discounts, fiscal year, attendance rate) — plus the grade-scale service
@@ -117,10 +117,10 @@ the same with `npm run seed`.
 `node scripts/reconcile.js` checks every cached fee balance against the ledger.
 
 **Browser tests** live in `e2e/` (Playwright; see `e2e/README.md`):
-- 90 tests (and one skipped) over report-card printing (real PDFs), the exam lifecycle and marks entry, the
+- 97 tests (and one skipped) over report-card printing (real PDFs), the exam lifecycle and marks entry, the
   exam pilot, the pages of every role, fees and the fee printouts, sign-in by username, password
   reset with the forced change, class login slips, the public site, the BS date picker and
-  school calendar (`calendar.spec.js`), and the help assistant (`assistant.spec.js`, run with
+  school calendar (`calendar.spec.js`), the marks ledger, exam routine, admit cards and ID cards (`exam-print.spec.js`), and the help assistant (`assistant.spec.js`, run with
   `ASSISTANT_FAKE_PROVIDER=true`: canned answers, no AI provider).
 - The app's date fields are `NepaliDatePicker`s, not native inputs: choose a date with
   `pickDate(page, label, ad)` from `helpers/fixtures.js`.
@@ -451,6 +451,29 @@ academic-year start to the exam end and freezes them on `ReportCard`
 (`daysPresent`, `daysLate`, `totalWorkingDays`). Rules in
 `utils/reportCardAttendance.js`.
 
+**Exam summary, rank and the marks ledger:**
+- **One calculation:** `utils/examSummary.js` (`buildSubjectResults`, `summarizeStudent`,
+  `assignRanks`, unit-tested) is the only place a student's exam total, %, GPA, grade and rank are
+  worked out. Report cards and the ledger both call it; never repeat the sums inline.
+- **Rank:** GPA, then percentage (the average of subject percentages). Equal results share a rank
+  (1, 2, 2, 4). A student with no marks gets no rank.
+- **Ledger:** `GET /exams/:id/ledger?classId=&sectionId=[&format=csv]` (ADMIN, EXAM_OFFICER;
+  `services/marksLedger.service.js`), page `/exams/ledger` (`pages/exams/MarksLedger.jsx`), printed
+  A4 landscape by `components/exams/LedgerSheet.jsx`. The rank is live; Generate stores the same.
+
+**Exam routine, admit cards, ID cards** (`controllers/examSchedule.controller.js`,
+`controllers/idCard.controller.js`):
+- **Routine:** `PUT /exams/:id/schedule` writes only `ExamSubject.examDate/startTime/endTime`, in
+  any exam status (never full or pass marks: §4.5). Times go through `parseTimeOfDay` /
+  `isTimeOfDay` (`utils/calendar/dateValidation.js`), stored as `@db.Time` on 1970-01-01 UTC. Page
+  `/admin/exams/:id/routine`. The calendar feed shows the dated papers by itself.
+- **Admit cards:** `GET /exams/:id/admit-cards?classId=&sectionId=` (admin), page
+  `/admin/exams/:id/admit-cards`, four to an A4 page on `SlipSheet` (`components/exams/AdmitCard.jsx`).
+  Not in the student or parent portal (owner's choice).
+- **ID cards:** students only, `GET /students/id-cards?classId=&sectionId=` (admin, current
+  academic year), page `/admin/id-cards`. CR80 (85.6 × 54 mm), ten to an A4 page on their own
+  sheet (`components/idcard/IdCardSheet.jsx`, `IdCard.jsx`). No QR code.
+
 **Public product site ("Vidyalaya SMS")** at `/`, `/features`, `/portals`, `/tour`, `/pricing`, `/contact`:
 - It presents the system to other schools, so it is not school-branded. The sign-in page
   keeps the school's name, logo and colour. `/` used to redirect to `/dashboard`; a signed-in
@@ -518,7 +541,7 @@ academic-year start to the exam end and freezes them on `ReportCard`
 - No admin-facing attendance report page (the API exists).
 - The admin and teacher dashboards are stat cards; only the finance dashboard has charts.
 
-**Not built:** timetable/routine, library, transport, hostel, SMS/email
+**Not built:** class timetable (the exam routine exists), library, transport, hostel, SMS/email
 notifications (push to the mobile app exists), payroll, certificates and transfer certificates, audit-log UI,
 multi-school admin UI.
 
@@ -621,8 +644,8 @@ migrations are tracked in git (apply with `npm run db:migrate:deploy`; never
   - **Print is pinned.** `app.css` shadows `--font-sans`, the whole slate ladder and
     Tailwind's default `--text-*` sizes and line heights back to their pre-redesign values
     inside `.report-card-a4`, `.report-a4`, `.perf-sheet`, `.rc-grade-legend`,
-    `.bill-slip`, `.receipt-slip`, `.statement-sheet`, `.daybook-sheet` and
-    `.calendar-sheet`, so printed output and the Playwright pixel baselines do not move.
+    `.bill-slip`, `.receipt-slip`, `.statement-sheet`, `.daybook-sheet`,
+    `.calendar-sheet`, `.marks-ledger-sheet`, `.admit-card` and `.id-card`, so printed output and the Playwright pixel baselines do not move.
     A new print surface goes in that list and in the test. `index.html` still loads Inter
     for this. `src/styles/__tests__/palette.test.js` asserts all of the above, including
     contrast.

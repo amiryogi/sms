@@ -1,6 +1,6 @@
 # Where this project is
 
-Updated 2026-11-19. Keep this current when you stop work — it is the handover
+Updated 2026-12-09. Keep this current when you stop work — it is the handover
 between machines and between sessions.
 
 New machine? Start with [SETUP-NEW-MACHINE.md](SETUP-NEW-MACHINE.md).
@@ -9,6 +9,24 @@ New machine? Start with [SETUP-NEW-MACHINE.md](SETUP-NEW-MACHINE.md).
 are done** and on `main`.
 
 ---
+
+## Marks ledger, exam routine, admit cards, ID cards (2026-12-09): branch `feature/exam-ledger-routine`
+
+Plan approved by the owner on 2026-12-08. Owner's decisions: equal results share a rank (1, 2, 2, 4)
+and Generate uses the same rule; routine dates and times editable in any exam status; the ledger is
+for admins and exam officers; CSV export; admit cards printed by the admin only (not in the portal);
+ID cards for students only, CR80, ten to an A4 page, no QR code. Details in CLAUDE.md §6.
+
+- **Done:** `utils/examSummary.js` (one calculation for report cards and the ledger, shared ranks);
+  `GET /exams/:id/ledger` (+ CSV) and `/exams/ledger`; `PUT /exams/:id/schedule` and
+  `/admin/exams/:id/routine`; `GET /exams/:id/admit-cards` and `/admin/exams/:id/admit-cards`;
+  `GET /students/id-cards` and `/admin/id-cards`; help documents (`marks-ledger`,
+  `exam-routine-and-admit-cards`, `id-cards`); three new print surfaces pinned.
+- **Regenerate report cards** to apply the shared-rank rule to cards generated before this change.
+- **Not yet checked on paper:** an ID-card page measured against a bank card (the e2e test checks
+  85.6 × 54 mm on screen), and the colour band with "Background graphics" on.
+- **Later, if wanted:** admit cards in the student/parent portal; a QR code on ID cards; staff ID
+  cards; an exam room or seat number (needs a schema change).
 
 ## Visual redesign (2026-11-19) — all four waves done and on `main`
 
@@ -177,8 +195,8 @@ Bikram Sambat dates across the web app and a School Calendar module. Docs: `docs
   2. A notice "show until" date expires at 05:45 that morning, and a submission after 05:45 on
      its due date is marked late (both are stored as UTC midnight). Not changed.
   3. Timed reminders (a day before an event) need a scheduler the deployment does not have.
-- **Next:** decisions above; a per-subject exam schedule editor (`ExamSubject.examDate` has no
-  UI); calendar in the mobile app.
+- **Next:** decisions above; calendar in the mobile app. (The per-subject exam schedule editor
+  was built on 2026-12-09: `/admin/exams/:id/routine`.)
 
 ## Mobile app (2026-11-14): on branch `feature/mobile-app` (PR #1); first phone test done, its fixes not yet re-checked on a device
 

@@ -36,6 +36,8 @@ import {
   CalendarFold,
   Settings2,
   Bot,
+  Sheet,
+  IdCard,
 } from "lucide-react";
 
 /*
@@ -87,6 +89,7 @@ const ADMIN = [
       { title: "Teachers & staff", icon: UsersRound, path: "/admin/teachers" },
       { title: "Parents", icon: Contact, path: "/admin/parents" },
       { title: "Promotions", icon: ArrowUpRight, path: "/admin/promotions" },
+      { title: "ID cards", icon: IdCard, path: "/admin/id-cards" },
     ],
   },
   {
@@ -95,6 +98,7 @@ const ADMIN = [
       { title: "Exams", icon: ClipboardList, path: "/admin/exams" },
       { title: "Exam admin (pilot)", icon: Table2, path: "/admin/exam-admin" },
       { title: "Marks entry", icon: PenLine, path: "/teacher/marks" },
+      { title: "Marks ledger", icon: Sheet, path: "/exams/ledger" },
       { title: "Report cards", icon: Award, path: "/admin/report-cards" },
     ],
   },
@@ -140,6 +144,7 @@ const EXAM_OFFICER = [
     label: "Exams",
     items: [
       { title: "Marks entry", icon: PenLine, path: "/teacher/marks" },
+      { title: "Marks ledger", icon: Sheet, path: "/exams/ledger" },
       { title: "Students", icon: GraduationCap, path: "/staff/students" },
       { title: "Notices", icon: Megaphone, path: "/teacher/notices" },
     ],

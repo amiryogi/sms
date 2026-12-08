@@ -59,4 +59,34 @@ const toTimeOfDay = (value) => {
   return m ? `${m[1]}:${m[2]}` : null;
 };
 
-module.exports = { toIsoDate, parseDateOnly, isDateOnly, isWithin, rangeError, toTimeOfDay };
+/** True when the value is a time of day written "HH:mm" (00:00 to 23:59). */
+const isTimeOfDay = (value) => toTimeOfDay(value) !== null;
+
+/**
+ * The Date Prisma stores in a TIME column for "HH:mm": 1970-01-01 at that
+ * hour and minute UTC, or null. The inverse of formatTimeOfDay (and of
+ * `timeOf` in services/calendar/feed.js), so a time read back prints as typed
+ * whatever the server's timezone. `new Date("09:30")` is Invalid Date.
+ */
+const parseTimeOfDay = (value) => {
+  const t = toTimeOfDay(value);
+  if (!t) return null;
+  const [h, m] = t.split(":").map(Number);
+  return new Date(Date.UTC(1970, 0, 1, h, m));
+};
+
+/** "HH:mm" from a Date read from a TIME column (its UTC hour and minute), or null. */
+const formatTimeOfDay = (date) =>
+  date instanceof Date && !Number.isNaN(date.getTime()) ? date.toISOString().slice(11, 16) : null;
+
+module.exports = {
+  toIsoDate,
+  parseDateOnly,
+  isDateOnly,
+  isWithin,
+  rangeError,
+  toTimeOfDay,
+  isTimeOfDay,
+  parseTimeOfDay,
+  formatTimeOfDay,
+};

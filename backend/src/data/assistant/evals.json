@@ -20,7 +20,7 @@
   { "id": "sa-admin", "role": "SUPER_ADMIN", "q": "How do I make someone an administrator?", "lang": "en", "doc": "super-admin-role", "include": [], "kind": "other_role" },
 
   { "id": "eo-marks", "role": "EXAM_OFFICER", "q": "How do I enter marks for science in Grade 8?", "lang": "en", "doc": "marks-entry", "include": ["Marks entry", "Save marks"], "kind": "howto" },
-  { "id": "eo-publish", "role": "EXAM_OFFICER", "q": "How do I publish the results?", "lang": "en", "doc": "exam-officer-role", "include": ["administrator"], "exclude": ["Publish All"], "kind": "other_role" },
+  { "id": "eo-publish", "role": "EXAM_OFFICER", "q": "How do I publish the results?", "lang": "en", "doc": "exam-officer-role", "include": ["administrator"], "exclude": ["Publish all"], "kind": "other_role" },
   { "id": "eo-print-ne", "role": "EXAM_OFFICER", "q": "रिपोर्ट कार्ड सबै एकैपटक कसरी प्रिन्ट गर्ने?", "lang": "ne", "doc": "exam-officer-role", "include": ["administrator"], "kind": "other_role" },
   { "id": "eo-create", "role": "EXAM_OFFICER", "q": "How do I create an examination?", "lang": "en", "doc": "exam-officer-role", "include": [], "exclude": ["Create exam"], "kind": "other_role" },
 

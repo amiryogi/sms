@@ -42,6 +42,10 @@ const AdminParents = React.lazy(() => import("./pages/admin/Parents"));
 const AdminStudents = React.lazy(() => import("./pages/admin/Students"));
 const AdminTeachers = React.lazy(() => import("./pages/admin/Teachers"));
 const AdminReportCards = React.lazy(() => import("./pages/admin/ReportCards"));
+const ExamRoutine = React.lazy(() => import("./pages/admin/ExamRoutine"));
+const AdmitCards = React.lazy(() => import("./pages/admin/AdmitCards"));
+const IdCards = React.lazy(() => import("./pages/admin/IdCards"));
+const MarksLedger = React.lazy(() => import("./pages/exams/MarksLedger"));
 const AdminNotices = React.lazy(() => import("./pages/admin/Notices"));
 const SchoolSettings = React.lazy(() => import("./pages/admin/SchoolSettings"));
 const AssistantSettings = React.lazy(() => import("./pages/admin/AssistantSettings"));
@@ -197,6 +201,8 @@ function App() {
               <Route path="/admin/subjects" element={<Subjects />} />
               <Route path="/admin/class-subjects" element={<ClassSubjects />} />
               <Route path="/admin/exams" element={<Exams />} />
+              <Route path="/admin/exams/:id/routine" element={<ExamRoutine />} />
+              <Route path="/admin/exams/:id/admit-cards" element={<AdmitCards />} />
               <Route path="/admin/exam-admin/*" element={<ExamAdmin />} />
               <Route
                 path="/admin/teacher-assignment"
@@ -228,6 +234,8 @@ function App() {
               />
               {/* Temporary passwords for a class, printed four to a page */}
               <Route path="/admin/login-slips" element={<LoginSlips />} />
+              {/* Student ID cards, credit-card size, ten to a page */}
+              <Route path="/admin/id-cards" element={<IdCards />} />
             </Route>
 
             {/* Teacher-only routes: these pages call endpoints scoped to the
@@ -263,6 +271,17 @@ function App() {
             >
               <Route path="/teacher/notices" element={<NoticesView />} />
               <Route path="/teacher/marks" element={<MarksEntry />} />
+            </Route>
+
+            {/* Exam officers and admins: the class marks ledger */}
+            <Route
+              element={
+                <ProtectedRoute roles={["EXAM_OFFICER", "ADMIN"]}>
+                  <DashboardLayout />
+                </ProtectedRoute>
+              }
+            >
+              <Route path="/exams/ledger" element={<MarksLedger />} />
             </Route>
 
             {/* Student Routes */}

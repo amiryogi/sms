@@ -3,7 +3,9 @@
  * repeating events, calendar settings and working-day rules. No database.
  */
 const adapter = require("../calendar/bsDateAdapter");
-const { toIsoDate, parseDateOnly, isDateOnly, isWithin, rangeError, toTimeOfDay } = require("../calendar/dateValidation");
+const {
+  toIsoDate, parseDateOnly, isDateOnly, isWithin, rangeError, toTimeOfDay, isTimeOfDay, parseTimeOfDay, formatTimeOfDay,
+} = require("../calendar/dateValidation");
 const fmt = require("../calendar/dateFormatter");
 const { expandOccurrences } = require("../calendar/recurrence");
 const { normalizeConfig, validateConfig, DEFAULT_CONFIG } = require("../calendar/calendarConfig");
@@ -169,6 +171,25 @@ describe("validation", () => {
     expect(toTimeOfDay("09:30")).toBe("09:30");
     expect(toTimeOfDay("24:00")).toBeNull();
     expect(toTimeOfDay("9:30")).toBeNull();
+  });
+
+  test("times of day for TIME columns", () => {
+    expect(isTimeOfDay("00:00")).toBe(true);
+    expect(isTimeOfDay("23:59")).toBe(true);
+    expect(isTimeOfDay("24:00")).toBe(false);
+    expect(isTimeOfDay("12:60")).toBe(false);
+    expect(isTimeOfDay("9:30")).toBe(false);
+    expect(isTimeOfDay(null)).toBe(false);
+    expect(isTimeOfDay(930)).toBe(false);
+    expect(parseTimeOfDay("09:30").toISOString()).toBe("1970-01-01T09:30:00.000Z");
+    expect(parseTimeOfDay("23:59").toISOString()).toBe("1970-01-01T23:59:00.000Z");
+    expect(parseTimeOfDay("9:30")).toBeNull();
+    expect(parseTimeOfDay("")).toBeNull();
+    expect(parseTimeOfDay(null)).toBeNull();
+    // round trip, whatever the server's timezone
+    for (const t of ["00:00", "07:05", "13:45", "23:59"]) expect(formatTimeOfDay(parseTimeOfDay(t))).toBe(t);
+    expect(formatTimeOfDay(null)).toBeNull();
+    expect(formatTimeOfDay(new Date("junk"))).toBeNull();
   });
 });
 

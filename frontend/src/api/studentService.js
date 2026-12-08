@@ -30,4 +30,10 @@ export const studentService = {
     const response = await apiClient.post(`/students/${id}/enroll`, enrollmentData);
     return response.data;
   },
+
+  // Student ID cards (ADMIN): params { classId, sectionId? }, current academic year
+  getIdCards: async (params) => {
+    const response = await apiClient.get('/students/id-cards', { params });
+    return response.data;
+  },
 };
