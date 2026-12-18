@@ -667,3 +667,275 @@ describe("promotions", () => {
     expect((await api("get", "/promotions", "teacher")).status).toBe(403);
   });
 });
+
+describe("marks ledger, exam routine, admit cards, ID cards", () => {
+  // Everything here is this block's own: a class, two subjects, six students,
+  // two exams, and an exam in the other school. Removed in afterAll.
+  const t = { userIds: [], subjectIds: [], examIds: [] };
+  const ledgerUrl = (examId, q = "") => `/exams/${examId}/ledger?classId=${t.cls.id}&sectionId=${t.sectionId}${q}`;
+
+  beforeAll(async () => {
+    const admin = await prisma.user.findFirst({ where: { email: EMAILS.admin } });
+    t.sectionId = ctx.enrolment.sectionId;
+    t.cls = await prisma.class.create({ data: { schoolId: ctx.schoolId, name: `Ledger ${RUN}`, gradeLevel: 4 } });
+    const english = await prisma.subject.create({ data: { schoolId: ctx.schoolId, name: `English ${RUN}`, code: `LE${RUN}` } });
+    const science = await prisma.subject.create({ data: { schoolId: ctx.schoolId, name: `Science ${RUN}`, code: `LS${RUN}`, hasPractical: true } });
+    t.subjectIds.push(english.id, science.id);
+    await prisma.classSubject.create({ data: { classId: t.cls.id, academicYearId: ctx.year.id, subjectId: english.id } });
+    await prisma.classSubject.create({
+      data: { classId: t.cls.id, academicYearId: ctx.year.id, subjectId: science.id, hasPractical: true, theoryMarks: 75, practicalMarks: 25, fullMarks: 100, passMarks: 35 },
+    });
+
+    // Rolls 1-5 active; roll 6 transferred (appears nowhere).
+    t.students = [];
+    for (const n of [1, 2, 3, 4, 5, 6]) {
+      const user = await prisma.user.create({
+        data: { schoolId: ctx.schoolId, username: `lg-${RUN.toLowerCase()}-${n}`, passwordHash: "x", firstName: `Ledger${n}`, lastName: `Student${RUN}` },
+      });
+      t.userIds.push(user.id);
+      const student = await prisma.student.create({
+        data: {
+          schoolId: ctx.schoolId, userId: user.id, admissionNumber: `LG-${RUN}-${n}`, gender: "male", bloodGroup: n === 1 ? "B+" : null,
+          dateOfBirth: new Date("2015-05-01T00:00:00Z"), admissionDate: new Date("2024-04-14T00:00:00Z"),
+        },
+      });
+      const sc = await prisma.studentClass.create({
+        data: {
+          studentId: student.id, classId: t.cls.id, sectionId: t.sectionId, academicYearId: ctx.year.id, schoolId: ctx.schoolId,
+          rollNumber: n, status: n === 6 ? "transferred" : "active",
+        },
+      });
+      t.students.push({ id: student.id, scId: sc.id });
+    }
+
+    // Exam 1: dated, published, with marks.
+    const created = await api("post", "/exams", "admin").send({
+      name: `Ledger ${RUN}`, examType: "unit_test", academicYearId: ctx.year.id, classIds: [t.cls.id], startDate: "2026-04-20", endDate: "2026-04-30",
+    });
+    expect(created.status).toBe(201);
+    t.examId = created.body.data.id;
+    t.examIds.push(t.examId);
+    const papers = await prisma.examSubject.findMany({ where: { examId: t.examId }, include: { classSubject: true }, orderBy: { id: "asc" } });
+    t.eng = papers.find((p) => p.classSubject.subjectId === english.id);
+    t.sci = papers.find((p) => p.classSubject.subjectId === science.id);
+    expect((await api("put", `/exams/${t.examId}/publish`, "admin")).status).toBe(200);
+
+    // A and B tie (2, 2), C is first, D has no marks (no rank), E is absent in science (fails, rank 4).
+    const [A, B, C, , E] = t.students;
+    const mark = (st, paper, marksObtained, practicalMarks = 0, isAbsent = false) => ({
+      examSubjectId: paper.id, studentId: st.id, studentClassId: st.scId, schoolId: ctx.schoolId,
+      marksObtained, practicalMarks, isAbsent, enteredBy: admin.id, enteredByRole: "ADMIN",
+    });
+    await prisma.examResult.createMany({
+      data: [
+        mark(A, t.eng, 70), mark(A, t.sci, 50, 20),
+        mark(B, t.eng, 70), mark(B, t.sci, 50, 20),
+        mark(C, t.eng, 90), mark(C, t.sci, 60, 25),
+        mark(E, t.eng, 80), mark(E, t.sci, null, 0, true),
+      ],
+    });
+
+    // Exam 2: left in DRAFT.
+    const draft = await api("post", "/exams", "admin").send({ name: `Ledger draft ${RUN}`, examType: "unit_test", academicYearId: ctx.year.id, classIds: [t.cls.id] });
+    expect(draft.status).toBe(201);
+    t.draftId = draft.body.data.id;
+    t.examIds.push(t.draftId);
+    t.draftPaper = await prisma.examSubject.findFirst({ where: { examId: t.draftId }, orderBy: { id: "asc" } });
+
+    // An exam of the other school.
+    t.otherYear = await prisma.academicYear.create({
+      data: { schoolId: ctx.otherSchoolId, name: `Other ${RUN}`, startDate: new Date("2026-04-14T00:00:00Z"), endDate: new Date("2027-04-13T00:00:00Z") },
+    });
+    t.otherExam = await prisma.exam.create({
+      data: { schoolId: ctx.otherSchoolId, academicYearId: t.otherYear.id, name: "Other", examType: "unit_test", status: "PUBLISHED", createdBy: admin.id },
+    });
+  }, 60000);
+
+  afterAll(async () => {
+    const steps = [
+      () => prisma.reportCard.deleteMany({ where: { examId: { in: t.examIds } } }),
+      () => prisma.examResult.deleteMany({ where: { examSubject: { examId: { in: t.examIds } } } }),
+      () => prisma.examSubject.deleteMany({ where: { examId: { in: t.examIds } } }),
+      () => prisma.exam.deleteMany({ where: { id: { in: t.examIds } } }),
+      () => (t.otherExam ? prisma.exam.delete({ where: { id: t.otherExam.id } }) : null),
+      () => (t.otherYear ? prisma.academicYear.delete({ where: { id: t.otherYear.id } }) : null),
+      () => (t.cls ? prisma.studentClass.deleteMany({ where: { classId: t.cls.id } }) : null),
+      () => prisma.student.deleteMany({ where: { userId: { in: t.userIds } } }),
+      () => prisma.user.deleteMany({ where: { id: { in: t.userIds } } }),
+      () => (t.cls ? prisma.classSubject.deleteMany({ where: { classId: t.cls.id } }) : null),
+      () => prisma.subject.deleteMany({ where: { id: { in: t.subjectIds } } }),
+      () => (t.cls ? prisma.class.delete({ where: { id: t.cls.id } }) : null),
+    ];
+    const errors = [];
+    for (const step of steps) await Promise.resolve().then(step).catch((e) => errors.push(e));
+    if (errors.length) throw errors[0];
+  });
+
+  test("ledger: admin and exam officer only; other school's exam and DRAFT-for-officer are 404", async () => {
+    expect((await api("get", ledgerUrl(t.examId), "examofficer")).status).toBe(200);
+    expect((await api("get", ledgerUrl(t.examId), "admin")).status).toBe(200);
+    expect((await api("get", ledgerUrl(t.examId), "superadmin")).status).toBe(200);
+    for (const role of ["teacher", "student", "parent", "accountant"]) {
+      expect((await api("get", ledgerUrl(t.examId), role)).status).toBe(403);
+    }
+    expect((await api("get", ledgerUrl(t.otherExam.id), "examofficer")).status).toBe(404);
+    expect((await api("get", ledgerUrl(t.otherExam.id), "admin")).status).toBe(404);
+    expect((await api("get", ledgerUrl(t.draftId), "examofficer")).status).toBe(404);
+    expect((await api("get", ledgerUrl(t.draftId), "admin")).status).toBe(200);
+    expect((await api("get", `/exams/${t.examId}/ledger?classId=${t.cls.id}`, "admin")).status).toBe(400); // section required
+  });
+
+  test("ledger: rows in roll order, cells, ties share a rank, no marks means no rank", async () => {
+    const res = await api("get", ledgerUrl(t.examId), "examofficer");
+    const L = res.body.data;
+    expect(L.exam).toMatchObject({ id: t.examId, status: "PUBLISHED", startDate: "2026-04-20", endDate: "2026-04-30" });
+    expect(L.class).toEqual({ id: t.cls.id, name: t.cls.name });
+    expect(L.subjects.map((s) => s.examSubjectId)).toEqual([t.eng.id, t.sci.id]); // by subject name
+    expect(L.subjects[1]).toMatchObject({ hasPractical: true, theoryFullMarks: 75, practicalFullMarks: 25, fullMarks: 100 });
+    expect(L.students.map((s) => s.rollNumber)).toEqual([1, 2, 3, 4, 5]); // the transferred student is left out
+    const [A, B, C, D, E] = L.students;
+    expect([A.rank, B.rank, C.rank, D.rank, E.rank]).toEqual([2, 2, 1, null, 4]);
+    expect(A.summary).toEqual(B.summary);
+    expect(A.summary).toMatchObject({ totalObtained: 140, totalFull: 200, isPassed: true });
+    expect(A.cells[t.sci.id]).toMatchObject({ theory: 50, practical: 20, total: 70, isAbsent: false, isPassed: true });
+    expect(A.cells[t.eng.id].practical).toBeNull();
+    expect(D).toMatchObject({ hasMarks: false, summary: null, rank: null });
+    expect(D.cells[t.eng.id]).toBeNull();
+    expect(E.cells[t.sci.id]).toMatchObject({ isAbsent: true, isPassed: false, total: null });
+    expect(E.summary.isPassed).toBe(false);
+    expect(L.stats).toMatchObject({ enrolled: 5, appeared: 4, passed: 3, failed: 1, passPercent: 75 });
+    expect(L.stats.subjects[t.eng.id]).toMatchObject({ highest: 90, appeared: 4, passed: 4, failed: 0, average: 77.5 });
+    expect(L.stats.subjects[t.sci.id]).toMatchObject({ highest: 85, appeared: 3 });
+  });
+
+  test("ledger CSV: BOM, header, AB for absent", async () => {
+    const res = await api("get", ledgerUrl(t.examId, "&format=csv"), "examofficer").buffer(true).parse((r, cb) => {
+      let text = "";
+      r.setEncoding("utf8");
+      r.on("data", (c) => { text += c; });
+      r.on("end", () => cb(null, text));
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toMatch(/text\/csv/);
+    expect(res.headers["content-disposition"]).toMatch(/attachment; filename="ledger-ledger-[a-z0-9-]+\.csv"/);
+    const text = res.body;
+    expect(text.charCodeAt(0)).toBe(0xfeff);
+    const [header, ...lines] = text.slice(1).trim().split("\r\n");
+    expect(header).toBe(
+      [`Roll`, `Name`, `Adm. no.`, `LE${RUN} TH`, `LE${RUN} Total`, `LE${RUN} Grade`, `LS${RUN} TH`, `LS${RUN} PR`, `LS${RUN} Total`, `LS${RUN} Grade`,
+        `Total`, `Full marks`, `%`, `GPA`, `Grade`, `Result`, `Rank`].map((c) => `"${c}"`).join(","),
+    );
+    expect(lines).toHaveLength(5);
+    expect(lines[4]).toContain('"AB"');
+    expect(lines[4]).toContain('"Fail"');
+  });
+
+  test("Generate stores the same ranks as the ledger", async () => {
+    const gen = await api("post", "/report-cards/generate", "admin").send({ examId: t.examId, classId: t.cls.id, sectionId: t.sectionId });
+    expect(gen.status).toBe(200);
+    expect(gen.body.data.count).toBe(4);
+    const cards = await prisma.reportCard.findMany({ where: { examId: t.examId }, orderBy: { id: "asc" } });
+    const ledger = (await api("get", ledgerUrl(t.examId), "admin")).body.data;
+    for (const st of ledger.students.filter((s) => s.hasMarks)) {
+      expect(cards.find((c) => c.studentId === st.studentId).classRank).toBe(st.rank);
+    }
+  });
+
+  test("routine: works on a LOCKED exam, writes dates and times only, null clears", async () => {
+    expect((await api("put", `/exams/${t.examId}/lock`, "admin")).status).toBe(200);
+    const before = await prisma.examSubject.findMany({ where: { examId: t.examId }, orderBy: { id: "asc" } });
+    const res = await api("put", `/exams/${t.examId}/schedule`, "admin").send({
+      subjects: [
+        { examSubjectId: t.eng.id, examDate: "2026-04-22", startTime: "10:00", endTime: "13:00" },
+        { examSubjectId: t.sci.id, examDate: "2026-05-05", startTime: "07:30", endTime: "09:45" },
+      ],
+    });
+    expect(res.status).toBe(200);
+    const rows = Object.fromEntries(res.body.data.examSubjects.map((r) => [r.id, r]));
+    expect(rows[t.eng.id]).toEqual({ id: t.eng.id, classSubjectId: t.eng.classSubjectId, examDate: "2026-04-22", startTime: "10:00", endTime: "13:00" });
+    expect(rows[t.sci.id]).toMatchObject({ examDate: "2026-05-05", startTime: "07:30", endTime: "09:45" });
+    expect(res.body.data.warnings).toEqual([{ examSubjectId: t.sci.id, message: expect.stringMatching(/outside/) }]);
+
+    const after = await prisma.examSubject.findMany({ where: { examId: t.examId }, orderBy: { id: "asc" } });
+    for (const [i, row] of after.entries()) {
+      expect({ full: row.fullMarks, pass: row.passMarks, th: row.theoryFullMarks, pr: row.practicalFullMarks }).toEqual({
+        full: before[i].fullMarks, pass: before[i].passMarks, th: before[i].theoryFullMarks, pr: before[i].practicalFullMarks,
+      });
+    }
+    expect((await prisma.exam.findUnique({ where: { id: t.examId } })).status).toBe("LOCKED");
+
+    // GET /exams/:id carries the class and subject for grouping, and the times read back as typed
+    const exam = await api("get", `/exams/${t.examId}`, "admin");
+    const eng = exam.body.data.examSubjects.find((es) => es.id === t.eng.id);
+    expect(eng.classSubject.class).toMatchObject({ id: t.cls.id, name: t.cls.name });
+    expect(eng.classSubject.subject).toMatchObject({ name: `English ${RUN}`, code: `LE${RUN}` });
+
+    // null clears; an omitted field is left alone
+    const cleared = await api("put", `/exams/${t.examId}/schedule`, "admin").send({ subjects: [{ examSubjectId: t.sci.id, examDate: null, startTime: null }] });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.data.examSubjects[0]).toMatchObject({ examDate: null, startTime: null, endTime: "09:45" });
+    expect(cleared.body.data.warnings).toEqual([]);
+  });
+
+  test("routine: refused for another exam's paper, end before start, bad input, non-admins", async () => {
+    const put = (body, role = "admin") => api("put", `/exams/${t.examId}/schedule`, role).send(body);
+    expect((await put({ subjects: [{ examSubjectId: t.draftPaper.id, examDate: "2026-04-22" }] })).status).toBe(400);
+    expect((await put({ subjects: [{ examSubjectId: t.eng.id, startTime: "13:00", endTime: "12:00" }] })).status).toBe(400);
+    expect((await put({ subjects: [{ examSubjectId: t.eng.id, startTime: "11:00", endTime: "11:00" }] })).status).toBe(400);
+    // only the end is sent: checked against the start already saved (10:00)
+    expect((await put({ subjects: [{ examSubjectId: t.eng.id, endTime: "09:00" }] })).status).toBe(400);
+    expect((await put({ subjects: [{ examSubjectId: t.eng.id, startTime: "25:00" }] })).status).toBe(400);
+    expect((await put({ subjects: [{ examSubjectId: t.eng.id, examDate: "2026-02-30" }] })).status).toBe(400);
+    expect((await put({ subjects: [] })).status).toBe(400);
+    expect((await put({ subjects: [{ examSubjectId: t.eng.id, examDate: "2026-04-22" }] }, "examofficer")).status).toBe(403);
+    expect((await put({ subjects: [{ examSubjectId: t.eng.id, examDate: "2026-04-22" }] }, "teacher")).status).toBe(403);
+    expect((await api("put", `/exams/${t.otherExam.id}/schedule`, "admin").send({ subjects: [{ examSubjectId: t.eng.id, examDate: "2026-04-22" }] })).status).toBe(404);
+    const eng = await prisma.examSubject.findUnique({ where: { id: t.eng.id } });
+    expect(eng.examDate.toISOString().slice(0, 10)).toBe("2026-04-22"); // nothing above changed it
+  });
+
+  test("admit cards: admin only, papers by date then time (undated last), students in roll order", async () => {
+    // English 22 Apr 10:00; Science undated after the test above. Date Science earlier.
+    await api("put", `/exams/${t.examId}/schedule`, "admin").send({ subjects: [{ examSubjectId: t.sci.id, examDate: "2026-04-21", startTime: "07:30" }] });
+    const res = await api("get", `/exams/${t.examId}/admit-cards?classId=${t.cls.id}&sectionId=${t.sectionId}`, "admin");
+    expect(res.status).toBe(200);
+    const d = res.body.data;
+    expect(d.exam).toMatchObject({ id: t.examId, startDate: "2026-04-20", academicYear: { id: ctx.year.id } });
+    expect(d.section).toMatchObject({ id: t.sectionId });
+    expect(d.papers.map((p) => p.examSubjectId)).toEqual([t.sci.id, t.eng.id]);
+    expect(d.papers[0]).toMatchObject({ examDate: "2026-04-21", startTime: "07:30", endTime: "09:45", hasPractical: true, subjectCode: `LS${RUN}` });
+    expect(d.students.map((s) => s.rollNumber)).toEqual([1, 2, 3, 4, 5]);
+    expect(d.students[0]).toMatchObject({ name: `Ledger1 Student${RUN}`, admissionNumber: `LG-${RUN}-1`, avatarUrl: null });
+
+    await api("put", `/exams/${t.examId}/schedule`, "admin").send({ subjects: [{ examSubjectId: t.sci.id, examDate: null }] });
+    const undated = await api("get", `/exams/${t.examId}/admit-cards?classId=${t.cls.id}`, "admin");
+    expect(undated.body.data.section).toBeNull();
+    expect(undated.body.data.papers.map((p) => p.examSubjectId)).toEqual([t.eng.id, t.sci.id]);
+
+    for (const role of ["examofficer", "teacher", "student", "parent"]) {
+      expect((await api("get", `/exams/${t.examId}/admit-cards?classId=${t.cls.id}`, role)).status).toBe(403);
+    }
+    expect((await api("get", `/exams/${t.examId}/admit-cards`, "admin")).status).toBe(400);
+    expect((await api("get", `/exams/${t.otherExam.id}/admit-cards?classId=${t.cls.id}`, "admin")).status).toBe(404);
+  });
+
+  test("ID cards: admin only, current year's active students of the class, valid until the year's end", async () => {
+    const res = await api("get", `/students/id-cards?classId=${t.cls.id}&sectionId=${t.sectionId}`, "admin");
+    expect(res.status).toBe(200);
+    const d = res.body.data;
+    expect(d.academicYear).toEqual({ id: ctx.year.id, name: ctx.year.name, endDate: ctx.year.endDate.toISOString().slice(0, 10) });
+    expect(d.class).toEqual({ id: t.cls.id, name: t.cls.name });
+    expect(d.students.map((s) => s.studentId)).toEqual(t.students.slice(0, 5).map((s) => s.id));
+    expect(d.students[0]).toMatchObject({ rollNumber: 1, className: t.cls.name, dateOfBirth: "2015-05-01", bloodGroup: "B+", emergencyContact: null });
+
+    const whole = await api("get", `/students/id-cards?classId=${t.cls.id}`, "admin");
+    expect(whole.body.data.section).toBeNull();
+    expect(whole.body.data.students).toHaveLength(5);
+
+    for (const role of ["teacher", "examofficer", "accountant", "student", "parent"]) {
+      expect((await api("get", `/students/id-cards?classId=${t.cls.id}`, role)).status).toBe(403);
+    }
+    expect((await api("get", "/students/id-cards", "admin")).status).toBe(400);
+    expect((await api("get", `/students/id-cards?classId=${ctx.otherClass.id}`, "admin")).status).toBe(404);
+  });
+});

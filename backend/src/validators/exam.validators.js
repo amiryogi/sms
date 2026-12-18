@@ -1,5 +1,5 @@
-const { body } = require('express-validator');
-const { isDateOnly } = require('../utils/calendar/dateValidation');
+const { body, query } = require('express-validator');
+const { isDateOnly, isTimeOfDay, toTimeOfDay } = require('../utils/calendar/dateValidation');
 const { isValidWorkingDays, MAX_WORKING_DAYS } = require('../utils/reportCardAttendance');
 
 const examRules = [
@@ -24,6 +24,46 @@ const examSubjectUpdateRules = [
   body('subjects.*.fullMarks').optional().isInt({ min: 1 }),
   body('subjects.*.passMarks').optional().isInt({ min: 1 }),
   body('subjects.*.examDate').optional().custom(isDateOnly),
+  body('subjects.*.startTime').optional({ values: 'falsy' }).custom(isTimeOfDay).withMessage('Start time must be HH:mm'),
+  body('subjects.*.endTime').optional({ values: 'falsy' }).custom(isTimeOfDay).withMessage('End time must be HH:mm'),
+];
+
+// PUT /exams/:id/schedule: dates and times only; null clears a value.
+const examScheduleRules = [
+  body('subjects').isArray({ min: 1 }).withMessage('Subjects array is required'),
+  body('subjects.*.examSubjectId').isInt({ min: 1 }).withMessage('Valid exam subject ID required').toInt(),
+  body('subjects.*.examDate')
+    .optional({ values: 'falsy' })
+    .custom(isDateOnly)
+    .withMessage('Exam date must be a real date written YYYY-MM-DD, or empty'),
+  body('subjects.*.startTime')
+    .optional({ values: 'falsy' })
+    .custom(isTimeOfDay)
+    .withMessage('Start time must be HH:mm (24 hour), or empty'),
+  body('subjects.*.endTime')
+    .optional({ values: 'falsy' })
+    .custom(isTimeOfDay)
+    .withMessage('End time must be HH:mm (24 hour), or empty')
+    .custom((end, { req, path }) => {
+      const index = Number(/\[(\d+)\]/.exec(path)?.[1]);
+      const start = toTimeOfDay(req.body.subjects?.[index]?.startTime);
+      const finish = toTimeOfDay(end);
+      if (start && finish && finish <= start) throw new Error('End time must be after the start time');
+      return true;
+    }),
+];
+
+// GET /exams/:id/ledger: one class section.
+const ledgerQueryRules = [
+  query('classId').isInt({ min: 1 }).withMessage('Choose a class'),
+  query('sectionId').isInt({ min: 1 }).withMessage('Choose a section'),
+  query('format').optional().isIn(['json', 'csv']).withMessage('Format must be json or csv'),
+];
+
+// GET /exams/:id/admit-cards: a class, optionally one section.
+const admitCardQueryRules = [
+  query('classId').isInt({ min: 1 }).withMessage('Choose a class'),
+  query('sectionId').optional({ values: 'falsy' }).isInt({ min: 1 }).withMessage('Invalid section'),
 ];
 
 const resultSaveRules = [
@@ -40,6 +80,9 @@ const resultSaveRules = [
 module.exports = {
   examRules,
   examSubjectUpdateRules,
+  examScheduleRules,
+  ledgerQueryRules,
+  admitCardQueryRules,
   resultSaveRules,
   workingDaysRules,
 };

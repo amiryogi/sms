@@ -1,10 +1,15 @@
 const express = require("express");
 const router = express.Router();
 const examController = require("../controllers/exam.controller");
-const { authenticate, isAdmin, validate } = require("../middleware");
+const examScheduleController = require("../controllers/examSchedule.controller");
+const marksLedgerController = require("../controllers/marksLedger.controller");
+const { authenticate, isAdmin, requireRole, validate } = require("../middleware");
 const {
   examRules,
   examSubjectUpdateRules,
+  examScheduleRules,
+  ledgerQueryRules,
+  admitCardQueryRules,
   workingDaysRules,
   idParamRule,
 } = require("../validators");
@@ -37,6 +42,33 @@ router.put(
   [idParamRule, ...workingDaysRules],
   validate,
   examController.setWorkingDays
+);
+
+// Exam routine: dates and times of the papers only, in any exam status (Admin only)
+router.put(
+  "/:id/schedule",
+  isAdmin,
+  [idParamRule, ...examScheduleRules],
+  validate,
+  examScheduleController.updateSchedule
+);
+
+// Admit cards for a class (optionally one section) (Admin only)
+router.get(
+  "/:id/admit-cards",
+  isAdmin,
+  [idParamRule, ...admitCardQueryRules],
+  validate,
+  examScheduleController.getAdmitCards
+);
+
+// Class marks ledger, JSON or ?format=csv (Admin, Exam Officer; DRAFT exams admin only)
+router.get(
+  "/:id/ledger",
+  requireRole("ADMIN", "EXAM_OFFICER"),
+  [idParamRule, ...ledgerQueryRules],
+  validate,
+  marksLedgerController.getLedger
 );
 
 // Update/Add exam subjects (Admin only)

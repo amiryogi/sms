@@ -26,75 +26,11 @@ const {
   getDefaultScale,
   getScaleResolver,
 } = require("../services/gradeScale.service");
-
-/**
- * Build detailed subject results with Nepal-style grading
- * @param {Array} examResults - Raw exam results from database
- * @param {Object} scale - Normalized grade scale (see services/gradeScale.service.js)
- * @returns {Array} Processed subject results with grades and GPAs
- */
-const buildSubjectResults = (examResults, scale) => {
-  return examResults.map((result) => {
-    const examSubject = result.examSubject;
-    const classSubject = examSubject.classSubject;
-    const totalCreditHours = parseFloat(classSubject.creditHours) || 4;
-
-    // Calculate subject grade using Nepal rules, on the school's scale
-    const gradeResult = gradeCalculator.calculateSubjectGrade(
-      {
-        theoryMarks: result.marksObtained,
-        theoryFullMarks: examSubject.theoryFullMarks || examSubject.fullMarks,
-        practicalMarks: result.practicalMarks,
-        practicalFullMarks: examSubject.practicalFullMarks || 0,
-        hasPractical: examSubject.hasPractical,
-        isAbsent: result.isAbsent,
-      },
-      scale,
-    );
-
-    // Credit hour breakdown comes from the ClassSubject database fields
-    let theoryCreditHours = parseFloat(classSubject.theoryCreditHours) || 0;
-    const internalCreditHours =
-      parseFloat(classSubject.practicalCreditHours) || 0;
-
-    // Fallback: if not set in DB, use total credit hours for theory only
-    if (theoryCreditHours === 0 && internalCreditHours === 0) {
-      theoryCreditHours = totalCreditHours;
-    }
-
-    return {
-      subjectId: classSubject.subject.id,
-      subjectName: classSubject.subject.name,
-      subjectCode: classSubject.subject.code,
-      creditHours: totalCreditHours,
-      theoryCreditHours,
-      internalCreditHours,
-      hasTheory: examSubject.hasTheory,
-      hasPractical: examSubject.hasPractical,
-      // Theory details
-      theoryMarks: gradeResult.theoryMarks,
-      theoryFullMarks: gradeResult.theoryFullMarks,
-      theoryPercentage: gradeResult.theoryPercentage,
-      theoryGrade: gradeResult.theoryGrade,
-      theoryGpa: gradeResult.theoryGpa,
-      // Practical/Internal details
-      practicalMarks: gradeResult.practicalMarks,
-      practicalFullMarks: gradeResult.practicalFullMarks,
-      practicalPercentage: gradeResult.practicalPercentage,
-      practicalGrade: gradeResult.practicalGrade,
-      practicalGpa: gradeResult.practicalGpa,
-      // Final/Combined
-      totalMarks: gradeResult.totalMarks,
-      totalFullMarks: gradeResult.totalFullMarks,
-      finalPercentage: gradeResult.finalPercentage,
-      finalGrade: gradeResult.finalGrade,
-      finalGpa: gradeResult.finalGpa,
-      isPassed: gradeResult.isPassed,
-      isAbsent: gradeResult.isAbsent,
-      remark: gradeResult.remark,
-    };
-  });
-};
+const {
+  buildSubjectResults,
+  summarizeStudent,
+  assignRanks,
+} = require("../utils/examSummary");
 
 /**
  * @desc    Get report cards for a class/section in an exam (Admin view)
@@ -214,18 +150,7 @@ const getReportCards = asyncHandler(async (req, res) => {
     const reportCard = enrollment.student.reportCards[0] || null;
     const scale = scales.forReportCard(reportCard);
     const subjectResults = buildSubjectResults(rawResults, scale);
-    const overallResult = gradeCalculator.calculateOverallGPA(subjectResults, {
-      scale,
-    });
-
-    const totalObtained = subjectResults.reduce(
-      (sum, r) => sum + r.totalMarks,
-      0,
-    );
-    const totalFull = subjectResults.reduce(
-      (sum, r) => sum + r.totalFullMarks,
-      0,
-    );
+    const overall = summarizeStudent(subjectResults, scale);
 
     return {
       studentId: enrollment.studentId,
@@ -237,14 +162,14 @@ const getReportCards = asyncHandler(async (req, res) => {
       className: enrollment.class.name,
       sectionName: enrollment.section.name,
       results: subjectResults,
-      totalObtained: Math.round(totalObtained * 100) / 100,
-      totalFull,
-      percentage: overallResult.averagePercentage,
-      gpa: overallResult.gpa,
-      overallGrade: overallResult.grade,
-      isPassed: overallResult.isPassed,
-      passedSubjects: overallResult.passedSubjects,
-      failedSubjects: overallResult.failedSubjects,
+      totalObtained: Math.round(overall.totalObtained * 100) / 100,
+      totalFull: overall.totalFull,
+      percentage: overall.percentage,
+      gpa: overall.gpa,
+      overallGrade: overall.grade,
+      isPassed: overall.isPassed,
+      passedSubjects: overall.passedSubjects,
+      failedSubjects: overall.failedSubjects,
       reportCard: reportCard
         ? {
             id: reportCard.id,
@@ -392,45 +317,30 @@ const generateReportCards = asyncHandler(async (req, res) => {
 
       // Process with Nepal grading (unweighted GPA for K-10)
       const subjectResults = buildSubjectResults(studentResults, scale);
-      const overallResult = gradeCalculator.calculateOverallGPA(
-        subjectResults,
-        { scale },
-      );
-
-      const totalObtained = subjectResults.reduce(
-        (sum, r) => sum + r.totalMarks,
-        0,
-      );
-      const totalFull = subjectResults.reduce(
-        (sum, r) => sum + r.totalFullMarks,
-        0,
-      );
+      const overall = summarizeStudent(subjectResults, scale);
 
       // Store for ranking
       studentData.push({
         enrollmentId: enrollment.id,
         studentId: enrollment.studentId,
-        totalMarks: totalObtained,
-        totalFullMarks: totalFull,
-        percentage: overallResult.averagePercentage,
-        gpa: overallResult.gpa,
-        grade: overallResult.grade,
-        isPassed: overallResult.isPassed,
+        totalMarks: overall.totalObtained,
+        totalFullMarks: overall.totalFull,
+        percentage: overall.percentage,
+        gpa: overall.gpa,
+        grade: overall.grade,
+        isPassed: overall.isPassed,
         daysPresent: attendance.get(enrollment.id)?.present ?? 0,
         daysLate: attendance.get(enrollment.id)?.late ?? 0,
       });
     }
 
-    // Sort by GPA (primary) and percentage (secondary) for ranking
-    studentData.sort((a, b) => {
-      if (b.gpa !== a.gpa) return b.gpa - a.gpa;
-      return b.percentage - a.percentage;
-    });
+    // Rank by GPA, then percentage; equal results share a rank (1, 2, 2, 4),
+    // the same rule the marks ledger shows (utils/examSummary.js).
+    const ranked = assignRanks(studentData);
 
-    // Assign ranks and upsert report cards
-    for (let i = 0; i < studentData.length; i++) {
-      const data = studentData[i];
-      const rank = i + 1;
+    // Upsert report cards with their ranks
+    for (const data of ranked) {
+      const { rank } = data;
 
       const rc = await tx.reportCard.upsert({
         where: {
@@ -595,9 +505,7 @@ const getReportCard = asyncHandler(async (req, res) => {
 
   // Process with Nepal grading (unweighted GPA for K-10)
   const subjectResults = buildSubjectResults(examResults, scale);
-  const overallResult = gradeCalculator.calculateOverallGPA(subjectResults, {
-    scale,
-  });
+  const overall = summarizeStudent(subjectResults, scale);
 
   // Convert student DOB to BS format
   const dobBS = reportCard.student.dateOfBirth
@@ -654,20 +562,17 @@ const getReportCard = asyncHandler(async (req, res) => {
     subjects: subjectResults,
     // Overall Summary
     summary: {
-      totalMarks: subjectResults.reduce((sum, s) => sum + s.totalMarks, 0),
-      totalFullMarks: subjectResults.reduce(
-        (sum, s) => sum + s.totalFullMarks,
-        0,
-      ),
-      percentage: overallResult.averagePercentage,
-      gpa: overallResult.gpa,
-      grade: overallResult.grade,
+      totalMarks: overall.totalObtained,
+      totalFullMarks: overall.totalFull,
+      percentage: overall.percentage,
+      gpa: overall.gpa,
+      grade: overall.grade,
       classRank: reportCard.classRank,
-      isPassed: overallResult.isPassed,
-      resultStatus: gradeCalculator.getResultStatus(overallResult.isPassed),
-      totalSubjects: overallResult.totalSubjects,
-      passedSubjects: overallResult.passedSubjects,
-      failedSubjects: overallResult.failedSubjects,
+      isPassed: overall.isPassed,
+      resultStatus: gradeCalculator.getResultStatus(overall.isPassed),
+      totalSubjects: overall.totalSubjects,
+      passedSubjects: overall.passedSubjects,
+      failedSubjects: overall.failedSubjects,
       ...attendanceForCard(reportCard, layout),
     },
     // Remarks
@@ -924,10 +829,7 @@ const getBulkReportCards = asyncHandler(async (req, res) => {
 
       const scale = scales.forReportCard(reportCard);
       const subjectResults = buildSubjectResults(examResults, scale);
-      const overallResult = gradeCalculator.calculateOverallGPA(
-        subjectResults,
-        { scale },
-      );
+      const overall = summarizeStudent(subjectResults, scale);
 
       // Convert student DOB to BS format
       const dobBS = reportCard.student.dateOfBirth
@@ -972,20 +874,17 @@ const getBulkReportCards = asyncHandler(async (req, res) => {
         },
         subjects: subjectResults,
         summary: {
-          totalMarks: subjectResults.reduce((sum, s) => sum + s.totalMarks, 0),
-          totalFullMarks: subjectResults.reduce(
-            (sum, s) => sum + s.totalFullMarks,
-            0,
-          ),
-          percentage: overallResult.averagePercentage,
-          gpa: overallResult.gpa,
-          grade: overallResult.grade,
+          totalMarks: overall.totalObtained,
+          totalFullMarks: overall.totalFull,
+          percentage: overall.percentage,
+          gpa: overall.gpa,
+          grade: overall.grade,
           classRank: reportCard.classRank,
-          isPassed: overallResult.isPassed,
-          resultStatus: gradeCalculator.getResultStatus(overallResult.isPassed),
-          totalSubjects: overallResult.totalSubjects,
-          passedSubjects: overallResult.passedSubjects,
-          failedSubjects: overallResult.failedSubjects,
+          isPassed: overall.isPassed,
+          resultStatus: gradeCalculator.getResultStatus(overall.isPassed),
+          totalSubjects: overall.totalSubjects,
+          passedSubjects: overall.passedSubjects,
+          failedSubjects: overall.failedSubjects,
           ...attendanceForCard(reportCard, layout),
         },
         remarks: {

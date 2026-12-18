@@ -1,4 +1,4 @@
-const { body } = require('express-validator');
+const { body, query } = require('express-validator');
 const { isDateOnly } = require('../utils/calendar/dateValidation');
 const { middleNameRule, optionalEmailRule, usernameRule, optionalPasswordRule } = require('./common.validators');
 
@@ -69,3 +69,11 @@ const bulkCredentialsRules = [
 ];
 
 module.exports.bulkCredentialsRules = bulkCredentialsRules;
+
+// Student ID cards: a class of the current year, optionally one section
+const idCardQueryRules = [
+  query('classId').isInt({ min: 1 }).withMessage('Choose a class'),
+  query('sectionId').optional({ values: 'falsy' }).isInt({ min: 1 }).withMessage('Invalid section'),
+];
+
+module.exports.idCardQueryRules = idCardQueryRules;

@@ -43,6 +43,32 @@ export const examService = {
     return response.data;
   },
 
+  // Exam routine: dates and times only, any exam status.
+  // subjects: [{ examSubjectId, examDate: "YYYY-MM-DD"|null, startTime: "HH:mm"|null, endTime: "HH:mm"|null }]
+  // Response data: { examSubjects, warnings: [{ examSubjectId, message }] }
+  updateSchedule: async (id, subjects) => {
+    const response = await apiClient.put(`/exams/${id}/schedule`, { subjects });
+    return response.data;
+  },
+
+  // Class marks ledger (ADMIN, EXAM_OFFICER): params { classId, sectionId }
+  getLedger: async (id, params) => {
+    const response = await apiClient.get(`/exams/${id}/ledger`, { params });
+    return response.data;
+  },
+
+  downloadLedger: async (id, params) => {
+    const response = await apiClient.get(`/exams/${id}/ledger`, { params: { ...params, format: "csv" }, responseType: "blob" });
+    const match = /filename="([^"]+)"/.exec(response.headers["content-disposition"] || "");
+    return { blob: response.data, filename: match ? match[1] : `ledger-${id}.csv` };
+  },
+
+  // Admit cards for one class/section (ADMIN): params { classId, sectionId }
+  getAdmitCards: async (id, params) => {
+    const response = await apiClient.get(`/exams/${id}/admit-cards`, { params });
+    return response.data;
+  },
+
   // Remove one subject from a DRAFT exam
   removeExamSubject: async (examId, examSubjectId) => {
     const response = await apiClient.delete(`/exams/${examId}/subjects/${examSubjectId}`);

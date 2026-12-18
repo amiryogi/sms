@@ -183,6 +183,10 @@ describe("print surfaces stay pinned", () => {
       ".daybook-sheet",
       // The printed school calendar (pages/calendar/Print.jsx).
       ".calendar-sheet",
+      // The class marks ledger, admit cards and student ID cards.
+      ".marks-ledger-sheet",
+      ".admit-card",
+      ".id-card",
     ]) {
       expect(selector, `${sel} must stay pinned`).toContain(sel);
     }

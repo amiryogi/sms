@@ -1,5 +1,5 @@
 const prisma = require("../config/database");
-const { parseDateOnly } = require("../utils/calendar/dateValidation");
+const { parseDateOnly, parseTimeOfDay } = require("../utils/calendar/dateValidation");
 const { ApiError, ApiResponse, asyncHandler } = require("../utils");
 
 // Only admins see DRAFT exams; every other role sees PUBLISHED and LOCKED only.
@@ -64,6 +64,7 @@ const getExam = asyncHandler(async (req, res) => {
         select: { id: true, firstName: true, middleName: true, lastName: true },
       },
       examSubjects: {
+        orderBy: { id: "asc" },
         select: {
           id: true,
           examId: true,
@@ -289,8 +290,8 @@ const updateExamSubjects = asyncHandler(async (req, res) => {
         },
         update: {
           examDate: sub.examDate ? parseDateOnly(sub.examDate) : undefined,
-          startTime: sub.startTime ? new Date(sub.startTime) : undefined,
-          endTime: sub.endTime ? new Date(sub.endTime) : undefined,
+          startTime: parseTimeOfDay(sub.startTime) ?? undefined,
+          endTime: parseTimeOfDay(sub.endTime) ?? undefined,
           fullMarks: resolvedFull,
           passMarks: resolvedPass,
           theoryFullMarks: resolvedTheory,
@@ -301,8 +302,8 @@ const updateExamSubjects = asyncHandler(async (req, res) => {
           examId,
           classSubjectId: parseInt(sub.classSubjectId),
           examDate: sub.examDate ? parseDateOnly(sub.examDate) : null,
-          startTime: sub.startTime ? new Date(sub.startTime) : null,
-          endTime: sub.endTime ? new Date(sub.endTime) : null,
+          startTime: parseTimeOfDay(sub.startTime),
+          endTime: parseTimeOfDay(sub.endTime),
           // Copy evaluation flags from ClassSubject (snapshot)
           hasTheory: classSubject?.hasTheory ?? true,
           hasPractical: classSubject?.hasPractical ?? false,

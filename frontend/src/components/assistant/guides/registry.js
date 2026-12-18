@@ -187,8 +187,8 @@ export const GUIDES = {
         route: "/admin/report-cards",
         target: "reportCards.publish",
         title: { en: "Publish", ne: "प्रकाशित गर्नुहोस्" },
-        body: { en: "Publish All lets students and parents see the report cards. Unpublish all hides them again.", ne: "Publish All ले विद्यार्थी र अभिभावकलाई रिपोर्ट कार्ड देखाउँछ। Unpublish all ले फेरि लुकाउँछ।" },
-        missing: { en: "Publish All appears once every report card in the section is generated.", ne: "सेक्सनका सबै रिपोर्ट कार्ड बनेपछि Publish All देखिन्छ।" },
+        body: { en: "Publish all lets students and parents see the report cards. Unpublish all hides them again.", ne: "Publish all ले विद्यार्थी र अभिभावकलाई रिपोर्ट कार्ड देखाउँछ। Unpublish all ले फेरि लुकाउँछ।" },
+        missing: { en: "Publish all appears once every report card in the section is generated.", ne: "सेक्सनका सबै रिपोर्ट कार्ड बनेपछि Publish all देखिन्छ।" },
       },
       {
         route: "/admin/report-cards",

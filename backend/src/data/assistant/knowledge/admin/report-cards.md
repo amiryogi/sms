@@ -6,9 +6,9 @@ modules: [report-cards, results]
 routes: [/admin/report-cards]
 guides: [admin.reportCards]
 status: published
-aliases: [report card, grade sheet, marksheet, result, publish result, print report card, bulk print, print all, generate report card, working days, unpublish, रिपोर्ट कार्ड, ग्रेड सिट, मार्कसिट, नतिजा, नतिजा प्रकाशन, प्रिन्ट, result publish garne]
+aliases: [report card, rank, class rank, same rank, grade sheet, marksheet, result, publish result, print report card, bulk print, print all, generate report card, working days, unpublish, रिपोर्ट कार्ड, ग्रेड सिट, मार्कसिट, नतिजा, नतिजा प्रकाशन, प्रिन्ट, result publish garne]
 verifiedAgainst: [frontend/src/pages/admin/ReportCards.jsx, frontend/src/components/admin/WorkingDaysEditor.jsx, backend/src/controllers/reportCard.controller.js, frontend/src/components/common/BulkReportCardPrint.jsx]
-verifiedOn: 2026-11-15
+verifiedOn: 2026-12-08
 ---
 # Report cards
 
@@ -33,9 +33,14 @@ Left menu → **Exams & results** → **Report cards** (`/admin/report-cards`).
 3. Click **Generate report cards** and confirm. Grades come from the school's grade scale.
 4. Check them: the summary shows **Students**, **Generated**, **Published**, **Passed**,
    **Failed**. Use **View** on a student to preview and print one card.
-5. Click **Publish All** and confirm. Students and parents can now see them.
+5. Click **Publish all** and confirm. Students and parents can now see them.
 6. To print the whole section, click **Print all** (one A4 sheet per student), then use the
    browser's print dialog.
+
+## Rank
+Generating gives each student a class rank by GPA, then percentage. Students with the same GPA
+and percentage share a rank (1, 2, 2, 4). The **Marks ledger** button opens the whole section's
+marks with the same ranks, to print or download as CSV.
 
 ## What you should see
 Each student's row shows **Published**. Students and parents see the card on **Report card** and
@@ -53,4 +58,4 @@ Each student's row shows **Published**. Students and parents see the card on **R
   in **School settings → Report card**. The grade scale is in **School settings → Grading**.
 
 ## Related pages
-Exams, Marks entry, School settings.
+Exams, Marks entry, Marks ledger, School settings.
