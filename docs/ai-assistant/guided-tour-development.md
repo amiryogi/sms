@@ -20,8 +20,8 @@ It only highlights and navigates; it never clicks, types or submits.
   route: "/teacher/attendance",          // page it is on; "{portal}" = student or parent
   target: "attendance.save",             // a data-guide id, "nav:/path" (menu link), or none
   title: { en: "Save", ne: "सेभ गर्नुहोस्" },
-  body:  { en: "Click Save Attendance…", ne: "Save Attendance थिच्नुहोस्…" },
-  missing: { en: "Save Attendance appears below the list once a class is chosen.", ne: "…" },
+  body:  { en: "Click Save attendance…", ne: "Save attendance थिच्नुहोस्…" },
+  missing: { en: "Save attendance appears below the list once a class is chosen.", ne: "…" },
 }
 ```
 
